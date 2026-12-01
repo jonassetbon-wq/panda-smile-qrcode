@@ -479,6 +479,23 @@ $('#export').addEventListener('click', () => {
 });
 
 /* ---------- Webinaire ---------- */
+/* Pays des répondants : liste de tous les pays (noms en français par le navigateur), recherche « FR » → France. */
+const norm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const RN = (() => { try { return new Intl.DisplayNames(['fr'], { type: 'region' }); } catch { return null; } })();
+const ALIAS = { GB: 'uk angleterre royaume uni', US: 'usa etats unis amerique', AE: 'emirats dubai', NL: 'hollande', CI: 'cote d ivoire', CD: 'rdc congo kinshasa', CG: 'congo brazzaville', KR: 'coree du sud', KP: 'coree du nord', CZ: 'tchequie republique tcheque', MK: 'macedoine', XK: 'kosovo' };
+const COUNTRIES = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW'.split(' ')
+  .map((c) => { let n = c; try { n = RN?.of(c) || c; } catch {} return { c, n, k: norm(n).replace(/[^a-z0-9]+/g, ' '), a: ALIAS[c] || '' }; })
+  .sort((a, b) => a.n.localeCompare(b.n, 'fr'));
+const CBY = Object.fromEntries(COUNTRIES.map((x) => [x.c, x]));
+const flag = (c) => (c && /^[A-Z]{2}$/.test(c) ? String.fromCodePoint(...[...c].map((ch) => 0x1f1a5 + ch.charCodeAt(0))) : '');
+const cName = (c) => (c ? CBY[c]?.n || c : '');
+const cLabel = (c) => (c ? `${flag(c)} ${cName(c)}` : '');
+function cMatch(q) {
+  const n = norm(q).replace(/[^a-z0-9]+/g, ' ').trim();
+  if (!n) return COUNTRIES.slice(0, 8);
+  const score = (x) => (x.c.toLowerCase() === n || x.a.split(' ').includes(n) ? 0 : x.k.startsWith(n) ? 1 : x.a.split(' ').some((w) => w.startsWith(n)) || x.a.startsWith(n) ? 2 : x.k.split(' ').some((w) => w.startsWith(n)) ? 3 : x.k.includes(n) ? 4 : 9);
+  return COUNTRIES.map((x) => [score(x), x]).filter(([v]) => v < 9).sort((a, b) => a[0] - b[0] || a[1].n.localeCompare(b[1].n, 'fr')).slice(0, 8).map(([, x]) => x);
+}
 const STARS = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
 function webiFiltered() {
   const from = since();
@@ -514,37 +531,92 @@ function renderWebi() {
   bars('#w-prof', count(answers, (r) => r.profession), W_COLORS, 8, 'Pas encore de réponse.');
   bars('#w-source', count(answers, (r) => (r.source === 'Autre' ? 'Autre : ' + r.sourceOther : r.source)), null, 10, 'Pas encore de réponse.');
   bars('#w-length', fixed(answers.filter((r) => r.length), (r) => r.length, ['Trop courte', 'Parfaite', 'Trop longue']), null, 5, 'Pas encore de réponse.');
+  bars('#w-country', count(answers, (r) => (r.country ? cLabel(r.country) : 'Non renseigné')), null, 10, 'Pas encore de réponse.');
   bars('#w-dept', count(answers, (r) => (r.geo?.deptCode ? `${r.geo.deptCode} · ${r.geo.deptName}` : 'Code postal ' + r.postcode)), null, 8, 'Pas encore de réponse.');
   const lst = (sel, key, empty) => { const xs = answers.filter((r) => r[key]); $(sel).innerHTML = xs.length ? xs.map((r) => `<li><span><b>${esc(r.name)}</b> · ${esc(r[key])}</span></li>`).join('') : `<li class="muted">${empty}</li>`; };
   lst('#w-topics', 'topic', 'Aucun sujet proposé pour l’instant.');
   lst('#w-msgs', 'message', 'Aucun message pour l’instant.');
 }
 function renderWebiLeads() {
+  if (document.activeElement?.classList.contains('ctry-in')) { ctryStale = true; return; }
+  ctryStale = false;
   const q = $('#q').value.trim().toLowerCase();
-  let rows = webiFiltered().answers.filter((r) => !q || [r.name, r.email, r.profession, r.geo?.city, r.postcode, r.source, r.referral?.email].join(' ').toLowerCase().includes(q));
+  let rows = webiFiltered().answers.filter((r) => !q || [r.name, r.email, r.profession, r.geo?.city, r.postcode, r.source, r.referral?.email, r.country, cName(r.country)].join(' ').toLowerCase().includes(q));
   const s = $('#sort').value;
   rows.sort(s === 'old' ? (a, b) => a.t.localeCompare(b.t) : s === 'name' ? (a, b) => a.name.localeCompare(b.name, 'fr') : s === 'dept' ? (a, b) => (a.geo?.deptCode || 'zz').localeCompare(b.geo?.deptCode || 'zz') : (a, b) => b.t.localeCompare(a.t));
   $('#leads-count').textContent = `${rows.length} réponse${rows.length > 1 ? 's' : ''} au webinaire${F.period !== 'all' ? ' sur la période' : ''}`;
   const dd = (k, v) => (v ? `<dt>${k}</dt><dd>${esc(v)}</dd>` : '');
   const items = rows.map((r) => `<li><details class="lead"><summary><span class="pdot" style="background:${W_COLORS[r.profession] || '#888'}"></span><span class="nm">${esc(r.name)}</span><span class="when">${frDate(r.t)}</span><span class="sub"><span class="stars-s">${STARS(r.rating)}</span> · ${esc(r.profession)}${r.geo?.city ? ' · ' + esc(r.geo.city) : ''}${r.referral ? ' · 1 confrère recommandé' : ''}</span></summary>
     <dl>${dd('E-mail', r.email)}${dd('Note', r.rating + ' / 5')}${dd('A appris', r.learned)}${dd('Durée', r.length)}${dd('PandaSmile', r.tryApp)}${dd('Connu par', r.source === 'Autre' ? 'Autre : ' + r.sourceOther : r.source)}${dd('Cabinet', r.geo ? `${r.geo.city} (${r.postcode}) · ${r.geo.deptName}` : r.postcode)}${dd('Sujet proposé', r.topic)}${dd('Message', r.message)}${r.referral ? dd('Confrère recommandé', [r.referral.prenom, r.referral.email, r.referral.profession].filter(Boolean).join(' · ')) : ''}${r.listed ? '' : dd('Liste', 'Absent de la liste des inscrits')}${dd('Rempli en', Number.isFinite(r.durationSec) ? r.durationSec + ' s' : '')}</dl>
-    <button type="button" class="del del-webi" data-id="${esc(r.id)}" data-t="${esc(r.t)}">Supprimer cette réponse</button></details></li>`);
+    <button type="button" class="del del-webi" data-id="${esc(r.id)}" data-t="${esc(r.t)}">Supprimer cette réponse</button></details>
+    <div class="ctry" data-id="${esc(r.id)}" data-t="${esc(r.t)}" data-c="${esc(r.country || '')}"><span class="ctry-l">Pays</span><input class="ctry-in" type="text" value="${esc(cLabel(r.country))}" placeholder="Choisir : tape FR, Belgique…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-label="Pays de ${esc(r.name)}"><span class="ctry-ok" aria-live="polite"></span><ul class="ctry-list" role="listbox" hidden></ul></div></li>`);
   const refs = rows.filter((r) => r.referral);
   const extra = refs.length ? `<li><p class="sec-title">Confrères recommandés (${refs.length})</p></li>` + refs.map((r) => `<li><details class="lead"><summary><span class="pdot" style="background:#ffd166"></span><span class="nm">${esc(r.referral.prenom || r.referral.email)}</span><span class="when">${frDate(r.referral.t || r.t)}</span><span class="sub">${esc(r.referral.email)}${r.referral.profession ? ' · ' + esc(r.referral.profession) : ''} · recommandé par ${esc(r.name)}</span></summary></details></li>`).join('') : '';
   $('#leads').innerHTML = items.length ? items.join('') + extra : '<li class="muted">Aucune réponse au questionnaire pour l’instant.</li>';
 }
+/* Menu pays : taper pour filtrer, clic ou Entrée pour choisir, enregistré tout de suite. */
+let ctryStale = false;
+const ctryBox = (el) => el.closest('.ctry');
+function ctryOpen(box) {
+  const inp = box.querySelector('.ctry-in'), ul = box.querySelector('.ctry-list');
+  const typed = inp.value === cLabel(box.dataset.c) ? '' : inp.value;
+  const xs = cMatch(typed);
+  ul.innerHTML = xs.length ? xs.map((x, i) => `<li role="option" data-c="${x.c}" class="${i ? '' : 'on'}"><span>${flag(x.c)}</span> ${esc(x.n)} <small>${x.c}</small></li>`).join('') : '<li class="none">Aucun pays trouvé</li>';
+  ul.hidden = false; inp.setAttribute('aria-expanded', 'true');
+}
+function ctryClose(box) { const ul = box.querySelector('.ctry-list'); ul.hidden = true; box.querySelector('.ctry-in').setAttribute('aria-expanded', 'false'); }
+async function ctrySave(box, c) {
+  const inp = box.querySelector('.ctry-in'), ok = box.querySelector('.ctry-ok');
+  ctryClose(box);
+  const prev = box.dataset.c;
+  inp.value = cLabel(c);
+  if (c === prev) return;
+  box.dataset.c = c; ok.textContent = 'Enregistrement…'; ok.className = 'ctry-ok';
+  try {
+    const r = await fetch('/api/admin/webi-country', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.token }, body: JSON.stringify({ webiId: box.dataset.id, t: box.dataset.t, country: c }) });
+    if (!r.ok) throw 0;
+    const rec = (DATA.webi || []).find((x) => x.id === box.dataset.id); if (rec) { if (c) rec.country = c; else delete rec.country; }
+    ok.textContent = '✓'; ok.className = 'ctry-ok good';
+    setTimeout(() => { if (ok.textContent === '✓') ok.textContent = ''; }, 2500);
+    renderWebi();
+  } catch {
+    box.dataset.c = prev; inp.value = cLabel(prev); ok.textContent = 'Échec, réessaie'; ok.className = 'ctry-ok bad';
+  }
+}
+$('#leads').addEventListener('focusin', (e) => { const b = e.target.classList.contains('ctry-in') && ctryBox(e.target); if (b) { e.target.select(); ctryOpen(b); } });
+$('#leads').addEventListener('input', (e) => { const b = e.target.classList.contains('ctry-in') && ctryBox(e.target); if (b) ctryOpen(b); });
+$('#leads').addEventListener('keydown', (e) => {
+  const b = e.target.classList.contains('ctry-in') && ctryBox(e.target); if (!b) return;
+  const ul = b.querySelector('.ctry-list'), opts = [...ul.querySelectorAll('li[data-c]')], i = opts.findIndex((o) => o.classList.contains('on'));
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault(); if (ul.hidden) return ctryOpen(b); if (!opts.length) return;
+    const j = (i + (e.key === 'ArrowDown' ? 1 : opts.length - 1)) % opts.length;
+    opts.forEach((o, k) => o.classList.toggle('on', k === j)); opts[j].scrollIntoView({ block: 'nearest' });
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (!e.target.value.trim()) return ctrySave(b, '');
+    if (!ul.hidden && opts[Math.max(0, i)]) ctrySave(b, opts[Math.max(0, i)].dataset.c);
+  } else if (e.key === 'Escape') { e.target.value = cLabel(b.dataset.c); ctryClose(b); e.target.blur(); }
+});
+$('#leads').addEventListener('mousedown', (e) => { const o = e.target.closest('.ctry-list li[data-c]'); if (o) { e.preventDefault(); ctrySave(ctryBox(o), o.dataset.c); } });
+$('#leads').addEventListener('focusout', (e) => {
+  const b = e.target.classList.contains('ctry-in') && ctryBox(e.target); if (!b) return;
+  if (!e.target.value.trim() && b.dataset.c) ctrySave(b, ''); else { e.target.value = cLabel(b.dataset.c); ctryClose(b); }
+  setTimeout(() => { if (ctryStale && !document.activeElement?.classList.contains('ctry-in')) renderLeads(); }, 0);
+});
 function exportWebi() {
   const { answers } = webiFiltered();
   const wb = XLSX.utils.book_new();
   const add = (name, rows, widths) => { const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{ Info: 'Aucune donnée' }]); if (rows.length) ws['!autofilter'] = { ref: ws['!ref'] }; if (widths) ws['!cols'] = widths.map((w) => ({ wch: w })); XLSX.utils.book_append_sheet(wb, ws, name); };
   const dt = (t) => new Date(t).toLocaleString('fr-FR', { timeZone: TZ });
-  add('Réponses', answers.map((r) => ({ 'Date et heure': dt(r.t), Nom: r.name, 'E-mail': r.email, Note: r.rating, 'A appris': r.learned, Durée: r.length, 'Essayer PandaSmile': r.tryApp, Profession: r.profession, 'Connu par': r.source === 'Autre' ? 'Autre : ' + r.sourceOther : r.source, 'Code postal': r.postcode, Ville: r.geo?.city || '', Département: r.geo ? `${r.geo.deptCode} ${r.geo.deptName}` : '', 'Sujet proposé': r.topic, Message: r.message, 'Confrère : prénom': r.referral?.prenom || '', 'Confrère : e-mail': r.referral?.email || '', 'Confrère : profession': r.referral?.profession || '', 'Rempli en (s)': r.durationSec ?? '' })), [18, 22, 28, 6, 14, 12, 26, 18, 18, 8, 16, 20, 30, 30, 14, 26, 18, 10]);
+  add('Réponses', answers.map((r) => ({ 'Date et heure': dt(r.t), Nom: r.name, 'E-mail': r.email, Note: r.rating, 'A appris': r.learned, Durée: r.length, 'Essayer PandaSmile': r.tryApp, Profession: r.profession, 'Connu par': r.source === 'Autre' ? 'Autre : ' + r.sourceOther : r.source, Pays: cName(r.country), 'Code postal': r.postcode, Ville: r.geo?.city || '', Département: r.geo ? `${r.geo.deptCode} ${r.geo.deptName}` : '', 'Sujet proposé': r.topic, Message: r.message, 'Confrère : prénom': r.referral?.prenom || '', 'Confrère : e-mail': r.referral?.email || '', 'Confrère : profession': r.referral?.profession || '', 'Rempli en (s)': r.durationSec ?? '' })), [18, 22, 28, 6, 14, 12, 26, 18, 18, 16, 8, 16, 20, 30, 30, 14, 26, 18, 10]);
   add('Confrères recommandés', answers.filter((r) => r.referral).map((r) => ({ Prénom: r.referral.prenom, 'E-mail': r.referral.email, Profession: r.referral.profession, 'Recommandé par': r.name, Date: dt(r.referral.t || r.t) })), [14, 30, 22, 22, 18]);
   add('Synthèse', [
     ...[5, 4, 3, 2, 1].map((n) => ({ Question: 'Note', Réponse: n + ' / 5', Nombre: answers.filter((r) => r.rating === n).length })),
     ...count(answers, (r) => r.learned).map(([k, v]) => ({ Question: 'A appris', Réponse: k, Nombre: v })),
     ...count(answers, (r) => r.tryApp).map(([k, v]) => ({ Question: 'Essayer PandaSmile', Réponse: k, Nombre: v })),
     ...count(answers, (r) => r.profession).map(([k, v]) => ({ Question: 'Profession', Réponse: k, Nombre: v })),
+    ...count(answers, (r) => cName(r.country) || 'Pays non renseigné').map(([k, v]) => ({ Question: 'Pays', Réponse: k, Nombre: v })),
     ...count(answers, (r) => (r.source === 'Autre' ? 'Autre : ' + r.sourceOther : r.source)).map(([k, v]) => ({ Question: 'Connu par', Réponse: k, Nombre: v })),
   ], [22, 36, 9]);
   const stamp = new Date().toLocaleString('fr-FR', { timeZone: TZ }).replace(/[/:]/g, '-').replace(/\s/g, '_');

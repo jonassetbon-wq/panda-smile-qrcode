@@ -91,12 +91,13 @@ export default async (req) => {
     durationSec: Number.isFinite(Date.parse(b.startedAt)) ? Math.max(0, Math.round((Date.now() - Date.parse(b.startedAt)) / 1000)) : null,
   };
 
-  // Une seule réponse par e-mail : la nouvelle remplace l'ancienne (on garde sa recommandation éventuelle).
+  // Une seule réponse par e-mail : la nouvelle remplace l'ancienne (on garde sa recommandation et son pays éventuels).
   const idxKey = emailKey(email);
   const old = await idx.get(idxKey);
   if (old) {
     const prev = await answers.get(old, { type: "json" });
     if (prev?.referral) rec.referral = prev.referral;
+    if (prev?.country) rec.country = prev.country;
     await answers.delete(old);
   }
   const key = keyFor(t, id);

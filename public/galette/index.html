@@ -25,7 +25,7 @@ button,input{font:inherit;color:inherit}
 
 /* ---------- Ouverture : l'affiche, puis le bébé qui s'envole ---------- */
 .intro{position:relative;z-index:1}
-.stage{position:relative}
+.stage{position:relative;display:flow-root} /* flow-root : la marge haute de l'affiche ne « sort » pas du bloc (sinon décalage sur ordinateur) */
 .vhprobe{position:absolute;top:0;left:0;width:1px;height:100svh;visibility:hidden;pointer-events:none}
 .poster{position:relative;margin:0 auto;overflow:hidden;background:var(--bg)}
 @media (min-width:601px){.poster{box-shadow:0 30px 60px rgba(74,35,36,.18);border-radius:4px}}
@@ -33,7 +33,7 @@ button,input{font:inherit;color:inherit}
 /* Calque du dessus de l'affiche (encadrés, bloc inscription, bandeau) : le bébé passe dessous, comme sur l'affiche. */
 .over{position:absolute;left:0;top:0;z-index:4;pointer-events:none}
 .flyer{position:absolute;left:0;top:0;transform-origin:50% 50%;will-change:transform;backface-visibility:hidden;pointer-events:none;z-index:3}
-.flyer img{display:block;width:100%;height:100%;filter:drop-shadow(0 calc(var(--k,1) * 18px) calc(var(--k,1) * 22px) rgba(90,42,43,.16))}
+.flyer img{display:block;width:100%;height:100%}
 .hint{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;
   display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:700;font-size:.92rem;letter-spacing:.02em;text-align:center;white-space:nowrap;text-decoration:none;transition:opacity .3s}
 .hint span{display:inline-flex;align-items:center;gap:8px;background:var(--red);color:#fff;border-radius:999px;padding:10px 18px;box-shadow:0 8px 20px rgba(147,53,56,.35)}
@@ -97,7 +97,7 @@ label.f.bad input{border-color:var(--err);background:#fff5f5}
     <div class="poster" id="poster" role="img" aria-label="Affiche : Partageons la galette des rois, mardi 19 janvier 2027 à 19 h au cabinet d'orthodontie, 7 rue Frédéric Bertrand à Auxerre.">
       <img src="/galette/img/affiche-fond.webp" alt="" width="1588" height="2246" fetchpriority="high">
     </div>
-    <div class="flyer" id="flyer"><img src="/galette/img/bebe.webp" alt="" width="1024" height="1536"></div>
+    <div class="flyer" id="flyer"><img src="/galette/img/bebe.webp" alt="" width="1013" height="1446"></div>
     <div class="over" id="over"><img src="/galette/img/affiche-dessus.webp" alt="" width="1588" height="2246"></div>
     <a class="hint" id="hint" href="#jouer"><span>Faites défiler pour vous inscrire <i>↓</i></span></a>
   </div>
@@ -156,10 +156,10 @@ label.f.bad input{border-color:var(--err);background:#fff5f5}
      est entre les deux, à sa place exacte. Il s'envole, grandit, pivote vers la droite puis passe sous le formulaire
      (seule la couronne dépasse). */
   const jeu = $('#jouer'), poster = $('#poster'), over = $('#over'), flyer = $('#flyer'), hint = $('#hint'), probe = $('#vhprobe');
-  const CROWN = .27; // part du bébé (depuis le haut) qui reste visible au-dessus du formulaire : la couronne
+  const CROWN = .29; // part du bébé (depuis le haut) qui reste visible au-dessus du formulaire : la couronne
   const ROT = 12;    // inclinaison finale, en degrés vers la droite
   const GAP = .3;    // écart entre le bas de l'affiche et le haut du formulaire, en hauteur d'écran
-  const BABY = { x: -6 / 794, y: 268 / 1123, w: 560 / 794, h: 840 / 1123 }; // position du bébé dans l'affiche
+  const BABY = { x: 0, y: 268 / 1123, w: 553.98 / 794, h: 790.78 / 1123 }; // coupé net au ras du bandeau du bas // position du bébé dans l'affiche
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
   const ease = (t) => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -174,7 +174,6 @@ label.f.bad input{border-color:var(--err);background:#fff5f5}
     const H = W * 1.41436, L = (vw - W) / 2, T = vw > 600 ? 20 : 0;
     poster.style.width = W + 'px'; poster.style.height = H + 'px'; poster.style.marginTop = T + 'px';
     Object.assign(over.style, { left: L + 'px', top: T + 'px', width: W + 'px', height: H + 'px' });
-    flyer.style.setProperty('--k', (W / 794).toFixed(3));
     if (reduce) return;
     const bw = BABY.w * W, bh = BABY.h * H;
     flyer.style.width = bw + 'px'; flyer.style.height = bh + 'px';
@@ -212,6 +211,8 @@ label.f.bad input{border-color:var(--err);background:#fff5f5}
   }
   function onScroll() {
     sync();
+    // Au repos, le bébé est sous les encadrés comme sur l'affiche ; dès qu'il bouge, il passe au-dessus de tout.
+    over.style.zIndex = scrollY > 2 ? '2' : '4';
     const p = scrollY / S;
     hint.style.opacity = String(1 - clamp(p / .1));
     hint.style.pointerEvents = p > .05 ? 'none' : '';
