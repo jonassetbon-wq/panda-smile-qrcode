@@ -118,10 +118,6 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 .ac-list li{padding:10px 12px;border-radius:10px;cursor:pointer;font-size:.92rem}
 .ac-list li small{display:block;color:var(--muted);font-size:.78rem}
 .ac-list li:hover,.ac-list li[aria-selected="true"]{background:#2a3560}
-.pays-list{max-height:290px;overflow-y:auto}
-.pays-list li{display:flex;align-items:center;gap:8px}
-.pays-list li small{display:inline;margin-left:auto;font-weight:700}
-.pays-list li.none{color:var(--muted);cursor:default}
 footer{color:var(--muted);font-size:.8rem;display:flex;flex-direction:column;gap:14px}
 .foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .foot p{margin:0}
@@ -178,7 +174,6 @@ footer{color:var(--muted);font-size:.8rem;display:flex;flex-direction:column;gap
       </div>
       <div class="field"><label for="cabinet">Nom du cabinet / de la société <span class="opt">(facultatif)</span></label><input id="cabinet" name="cabinet" autocomplete="organization" placeholder="Cabinet du Sourire"><div class="msg"></div></div>
       <div class="field"><label for="adresse">Adresse du cabinet</label><div class="ac"><input id="adresse" name="adresse" autocomplete="off" placeholder="12 rue des Bambous, 89000 Auxerre" required role="combobox" aria-expanded="false" aria-controls="ac-list" aria-autocomplete="list"><ul id="ac-list" class="ac-list" role="listbox" hidden></ul></div><div class="msg"></div></div>
-      <div class="field"><label for="pays">Pays</label><div class="ac"><input id="pays" autocomplete="off" spellcheck="false" placeholder="Tapez FR, Belgique, Suisse…" required role="combobox" aria-expanded="false" aria-controls="pays-list" aria-autocomplete="list"><ul id="pays-list" class="ac-list pays-list" role="listbox" hidden></ul></div><div class="msg"></div></div>
       <div class="field"><label for="tel">Téléphone</label><input id="tel" name="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="06 12 34 56 78" required><div class="msg"></div></div>
       <div class="field"><label for="email">E-mail</label><input id="email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="contact@cabinet.fr" required><div class="msg"></div></div>
       <label class="consent" for="rgpd"><input id="rgpd" type="checkbox" required><span>J’accepte que PandaSmile collecte et utilise les informations de ce formulaire pour me recontacter au sujet de PandaSmile Pro et de l’offre de lancement.</span></label>
@@ -263,8 +258,7 @@ function check(el){
   const f=el.closest('.field');if(!f)return true;const m=f.querySelector('.msg');let t='';
   const v=el.value.trim();
   if(!v&&!el.required)t='';
-  else if(!v)t=el.tagName==='SELECT'?'Choisissez une profession dans la liste.':el.id==='pays'?'Choisissez votre pays dans la liste.':'Ce champ est obligatoire.';
-  else if(el.id==='pays'&&!el.dataset.c)t='Choisissez votre pays dans la liste.';
+  else if(!v)t=el.tagName==='SELECT'?'Choisissez une profession dans la liste.':'Ce champ est obligatoire.';
   else if(el.type==='email'&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))t='Vérifiez l’adresse e-mail (ex. nom@cabinet.fr).';
   else if(el.type==='tel'&&v.replace(/\D/g,'').length<9)t='Le numéro semble incomplet.';
   f.classList.toggle('err',!!t);m.textContent=t;return !t;
@@ -283,7 +277,7 @@ form.addEventListener('submit',async e=>{
   if(!ok){first.focus();return}
   const btn=document.getElementById('send'),sm=document.getElementById('send-msg');
   btn.disabled=true;btn.textContent='Envoi…';sm.textContent='';
-  const data={};for(const k in labels)data[k]=form.elements[k].value.trim();data.pays=document.getElementById('pays').dataset.c||'';
+  const data={};for(const k in labels)data[k]=form.elements[k].value.trim();
   try{
     const r=await fetch('/api/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,a:Q.a,s:Q.s,consent:true,consentText:document.querySelector('.consent span').textContent,startedAt})});
     const d=await r.json().catch(()=>({}));
@@ -303,7 +297,7 @@ document.getElementById('to-promo').addEventListener('click',()=>{
 document.getElementById('copy-code').addEventListener('click',async e=>{const b=e.currentTarget;
   try{await navigator.clipboard.writeText('PANDAJO2026');b.textContent='Copié ✓'}catch{const r=document.createRange();r.selectNodeContents(document.getElementById('promo-code'));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);b.textContent='Sélectionné'}
   setTimeout(()=>b.textContent='Copier',2000)});
-document.getElementById('again').addEventListener('click',()=>{startedAt=null;sent=false;leadId='';patients='';form.reset();delete document.getElementById('pays').dataset.c;document.getElementById('rgpd').checked=false;
+document.getElementById('again').addEventListener('click',()=>{startedAt=null;sent=false;leadId='';patients='';form.reset();document.getElementById('rgpd').checked=false;
   document.querySelectorAll('#choices button').forEach(x=>x.setAttribute('aria-checked','false'));document.getElementById('to-promo').textContent='Voir mon code promo';
   promo.hidden=true;done.hidden=true;form.hidden=false;window.scrollTo({top:0})});
 
@@ -324,30 +318,6 @@ inp.addEventListener('input',()=>{clearTimeout(timer);const q=inp.value.trim();i
  timer=setTimeout(async()=>{try{ctl?.abort();ctl=new AbortController();const r=await fetch('https://api-adresse.data.gouv.fr/search/?limit=5&autocomplete=1&q='+encodeURIComponent(q),{signal:ctl.signal});items=(await r.json()).features||[];sel=-1;render()}catch{}},220)});
 inp.addEventListener('keydown',e=>{if(list.hidden)return;if(e.key==='ArrowDown'){sel=Math.min(items.length-1,sel+1);render();e.preventDefault()}else if(e.key==='ArrowUp'){sel=Math.max(0,sel-1);render();e.preventDefault()}else if(e.key==='Enter'&&sel>=0){pick(sel);e.preventDefault()}else if(e.key==='Escape')close()});
 inp.addEventListener('blur',()=>setTimeout(close,120));})();
-
-// Pays : liste de tous les pays, recherche par code (FR) ou par nom (France, belg…)
-(()=>{const inp=document.getElementById('pays'),list=document.getElementById('pays-list');let items=[],sel=0;
-const norm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-let RN=null;try{RN=new Intl.DisplayNames(['fr'],{type:'region'})}catch{}
-const ALIAS={GB:'uk angleterre royaume uni',US:'usa etats unis amerique',AE:'emirats dubai',NL:'hollande',CI:'cote d ivoire',CD:'rdc congo kinshasa',CG:'congo brazzaville',KR:'coree du sud',KP:'coree du nord',CZ:'tchequie republique tcheque',MK:'macedoine',XK:'kosovo'};
-const ALL='AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW'.split(' ').map(c=>{let n=c;try{n=(RN&&RN.of(c))||c}catch{}return{c,n,k:norm(n),a:ALIAS[c]||''}}).sort((a,b)=>a.n.localeCompare(b.n,'fr'));
-const flag=c=>String.fromCodePoint(...[...c].map(ch=>0x1f1a5+ch.charCodeAt(0)));
-const label=x=>flag(x.c)+' '+x.n;
-function match(q){const n=norm(q);if(!n)return ALL.filter(x=>['FR','BE','CH','LU','MC','CA','MA','TN','DZ'].includes(x.c)).sort((a,b)=>a.c==='FR'?-1:b.c==='FR'?1:0);
- const sc=x=>x.c.toLowerCase()===n||x.a.split(' ').includes(n)?0:x.k.startsWith(n)?1:x.a.split(' ').some(w=>w.startsWith(n))?2:x.k.split(' ').some(w=>w.startsWith(n))?3:x.k.includes(n)?4:9;
- return ALL.map(x=>[sc(x),x]).filter(([v])=>v<9).sort((a,b)=>a[0]-b[0]||a[1].n.localeCompare(b[1].n,'fr')).slice(0,8).map(([,x])=>x)}
-function close(){list.hidden=true;inp.setAttribute('aria-expanded','false')}
-function render(){list.innerHTML='';if(!items.length){const li=document.createElement('li');li.className='none';li.textContent='Aucun pays trouvé';list.append(li)}
- items.forEach((x,i)=>{const li=document.createElement('li');li.role='option';li.setAttribute('aria-selected',i===sel);li.textContent=label(x);const sm=document.createElement('small');sm.textContent=x.c;li.append(sm);li.addEventListener('mousedown',ev=>{ev.preventDefault();pick(x)});list.append(li)});
- list.hidden=false;inp.setAttribute('aria-expanded','true')}
-function pick(x){inp.dataset.c=x.c;inp.value=label(x);close();check(inp)}
-function open(){const q=inp.dataset.c&&inp.value===label(ALL.find(x=>x.c===inp.dataset.c))?'':inp.value;items=match(q);sel=0;render()}
-inp.addEventListener('focus',()=>{inp.select();open()});
-inp.addEventListener('input',()=>{delete inp.dataset.c;open()});
-inp.addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(list.hidden)return open();sel=(sel+(e.key==='ArrowDown'?1:items.length-1))%Math.max(1,items.length);render();list.children[sel]?.scrollIntoView({block:'nearest'})}
- else if(e.key==='Enter'&&!list.hidden){e.preventDefault();if(items[sel])pick(items[sel])}else if(e.key==='Escape')close()});
-inp.addEventListener('blur',()=>{setTimeout(close,120);if(!inp.dataset.c&&inp.value.trim()){const n=norm(inp.value),x=ALL.find(y=>y.c.toLowerCase()===n||y.k===n);if(x)pick(x)}});
-})();
 </script>
 </body>
 </html>

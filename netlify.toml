@@ -16,3 +16,29 @@
   for = "/admin/*"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
+
+# Questionnaires des webinaires 2 et 3 (même page que /w, numéro lu dans l'adresse)
+[[redirects]]
+  from = "/w2/ecran"
+  to = "/w/ecran.html"
+  status = 200
+[[redirects]]
+  from = "/w3/ecran"
+  to = "/w/ecran.html"
+  status = 200
+[[redirects]]
+  from = "/w2"
+  to = "/w/index.html"
+  status = 200
+[[redirects]]
+  from = "/w3"
+  to = "/w/index.html"
+  status = 200
+[[redirects]]
+  from = "/w2/"
+  to = "/w/index.html"
+  status = 200
+[[redirects]]
+  from = "/w3/"
+  to = "/w/index.html"
+  status = 200

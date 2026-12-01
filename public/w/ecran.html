@@ -67,7 +67,10 @@ h1 em{font-style:normal;color:var(--leaf);display:block}
 <button class="fs" id="fs" type="button">Plein écran</button>
 <script src="/vendor/qrcode.js"></script>
 <script>
-const url=location.origin.includes('localhost')||location.origin.startsWith('file')?'https://pandasmile.shop/w/':location.origin+'/w/';
+/* Écran Zoom du webinaire : /w/ecran.html = 1, /w2/ecran = 2, /w3/ecran = 3. */
+const WN=Math.min(3,Math.max(1,+(new URLSearchParams(location.search).get('n')||(location.pathname.match(/^\/w(\d)/)||[])[1]||1)||1)),path=WN>1?'/w'+WN:'/w/';
+const url=(location.origin.includes('localhost')||location.origin.startsWith('file')?'https://pandasmile.shop':location.origin)+path;
+document.querySelector('.qrbox .url').textContent='pandasmile.shop'+(WN>1?'/w'+WN:'/w');
 const q=qrcode(0,'M');q.addData(url);q.make();
 document.getElementById('qr').innerHTML=q.createSvgTag({cellSize:8,margin:0,scalable:true});
 document.querySelectorAll('#qr path').forEach(p=>p.setAttribute('fill','#0b0f19'));

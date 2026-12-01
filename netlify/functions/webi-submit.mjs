@@ -1,9 +1,11 @@
 import { store, json, newId, keyFor } from "./lib/common.mjs";
-import { CHOICES, WEBINAR } from "./lib/webinar.mjs";
+import { CHOICES, WEBINAR, findWebinar } from "./lib/webinar.mjs";
+import { COUNTRY_CODES } from "./lib/countries.mjs";
 
 const clean = (v, n = 200) => String(v ?? "").trim().slice(0, n);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const emailKey = (email) => `e_${email.replace(/[^\w@.+-]/g, "_")}`;
+// Index par webinaire : le webinaire 1 garde l'ancienne clé sans préfixe, les suivants ont la leur.
+const emailKey = (email, w) => `${w === "webi-1" ? "" : w + "_"}e_${email.replace(/[^\w@.+-]/g, "_")}`;
 
 // Code postal → commune, département, coordonnées (Base Adresse Nationale, gratuite).
 async function geoPostcode(cp) {
@@ -31,11 +33,12 @@ export default async (req) => {
   let b;
   try { b = await req.json(); } catch { return json({ error: "Requête invalide" }, 400); }
   const answers = store("webi"), idx = store("webiidx");
+  const webinar = (findWebinar(b.webinar) || WEBINAR).id;
 
   if (b.action === "status") {
     const email = clean(b.email, 150).toLowerCase();
     if (!EMAIL.test(email)) return json({ answered: false });
-    return json({ answered: !!(await idx.get(emailKey(email))) });
+    return json({ answered: !!(await idx.get(emailKey(email, webinar))) });
   }
 
   if (b.action === "referral") {
@@ -63,6 +66,9 @@ export default async (req) => {
   const prof = other(b.profession, CHOICES.profession);
   const src = other(b.source, CHOICES.source);
   const cp = clean(b.postcode, 5);
+  // Pays (code ISO, ex. FR). Le code postal n'est demandé que pour la France.
+  const pays = clean(b.pays, 2).toUpperCase();
+  const france = !pays || pays === "FR";
 
   const missing = [];
   if (!(rating >= 1 && rating <= 5)) missing.push("rating");
@@ -70,13 +76,14 @@ export default async (req) => {
   if (!pick(b.tryApp, CHOICES.tryApp)) missing.push("tryApp");
   if (!prof.v) missing.push("profession");
   if (!src.v) missing.push("source");
-  if (!/^\d{5}$/.test(cp)) missing.push("postcode");
+  if (pays && !COUNTRY_CODES.has(pays)) missing.push("pays");
+  if (france && !/^\d{5}$/.test(cp)) missing.push("postcode");
   if (missing.length) return json({ error: "Champs manquants", fields: missing }, 400);
 
   const t = new Date().toISOString();
   const id = newId();
   const rec = {
-    id, t, webinar: WEBINAR.id, ...person,
+    id, t, webinar, ...person,
     rating: Math.round(rating),
     learned: b.learned,
     length: pick(b.length, CHOICES.length),
@@ -84,15 +91,16 @@ export default async (req) => {
     profession: prof.v === "Autre" ? prof.other : prof.v,
     professionOther: prof.v === "Autre",
     source: src.v, sourceOther: src.other,
-    postcode: cp,
+    pays,
+    postcode: france ? cp : "",
     topic: clean(b.topic, 400),
     message: clean(b.message, 600),
-    geo: await geoPostcode(cp),
+    geo: france ? await geoPostcode(cp) : null,
     durationSec: Number.isFinite(Date.parse(b.startedAt)) ? Math.max(0, Math.round((Date.now() - Date.parse(b.startedAt)) / 1000)) : null,
   };
 
   // Une seule réponse par e-mail : la nouvelle remplace l'ancienne (on garde sa recommandation éventuelle).
-  const idxKey = emailKey(email);
+  const idxKey = emailKey(email, webinar);
   const old = await idx.get(idxKey);
   if (old) {
     const prev = await answers.get(old, { type: "json" });

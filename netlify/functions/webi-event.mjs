@@ -1,5 +1,5 @@
 import { store, json, newId, keyFor } from "./lib/common.mjs";
-import { findAttendee } from "./lib/webinar.mjs";
+import { findAttendee, findWebinar } from "./lib/webinar.mjs";
 
 const TYPES = new Set(["view", "pick", "copy", "open"]);
 
@@ -15,6 +15,7 @@ export default async (req) => {
     id, t, type: b.type,
     who: findAttendee(b.who) ? b.who : "",
     s: typeof b.s === "string" ? b.s.slice(0, 40) : "",
+    w: findWebinar(b.w) ? b.w : "webi-1",
   });
   return json({ ok: true });
 };

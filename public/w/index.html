@@ -116,6 +116,11 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 .ac{position:relative}
 .ac-list{position:absolute;z-index:5;left:0;right:0;top:calc(100% + 6px);margin:0;padding:6px;list-style:none;background:var(--night-3);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 30px #0009}
 .ac-list li{padding:10px 12px;border-radius:10px;cursor:pointer;font-size:.92rem}
+.pays-list{max-height:290px;overflow-y:auto}
+.pays-list li{display:flex;align-items:center;gap:8px}
+.pays-list li small{margin-left:auto;color:var(--muted);font-size:.78rem;font-weight:700}
+.pays-list li:hover,.pays-list li[aria-selected="true"]{background:#2a3560}
+.pays-list li.none{color:var(--muted);cursor:default}
 .ac-list li small{display:block;color:var(--muted);font-size:.78rem}
 .ac-list li:hover,.ac-list li[aria-selected="true"]{background:#2a3560}
 footer{color:var(--muted);font-size:.8rem;display:flex;flex-direction:column;gap:14px}
@@ -231,7 +236,12 @@ textarea:focus{border-color:var(--sky);background:#222a50}
         <div class="opts" data-single="source" data-other="1"></div>
         <input id="source-other" placeholder="Où l'avez-vous découvert ?" hidden><p class="msg"></p>
       </div>
-      <div class="block" data-q="postcode">
+      <div class="block" data-q="pays">
+        <label class="q" for="pays">Pays de votre cabinet</label>
+        <div class="ac"><input id="pays" autocomplete="off" spellcheck="false" placeholder="Tapez FR, Belgique, Suisse…" role="combobox" aria-expanded="false" aria-controls="pays-list" aria-autocomplete="list"><ul id="pays-list" class="ac-list pays-list" role="listbox" hidden></ul></div>
+        <p class="msg"></p>
+      </div>
+      <div class="block" data-q="postcode" id="cp-block">
         <label class="q" for="cp">Code postal de votre cabinet</label>
         <input id="cp" inputmode="numeric" maxlength="5" placeholder="89000" autocomplete="postal-code">
         <p class="city" id="city"></p><p class="msg"></p>
@@ -288,9 +298,11 @@ const CH={
 const STAR_LBL=['','Décevant','Moyen','Bien','Très bien','Excellent'];
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const SID=Math.random().toString(36).slice(2,12);
+/* Numéro du webinaire : /w = 1, /w2 = 2, /w3 = 3 (ou ?n=2). */
+const WN=Math.min(3,Math.max(1,+(new URLSearchParams(location.search).get('n')||(location.pathname.match(/^\/w(\d)/)||[])[1]||1)||1)),WID='webi-'+WN;
 const A={who:'',prenom:'',nom:'',name:'',email:'',rating:0,learned:'',length:'',tryApp:'',profession:'',source:''};
 let people=[],startedAt=null,ref='',rid='',step=1;
-function track(type){try{const b=JSON.stringify({type,who:A.who,s:SID});navigator.sendBeacon?navigator.sendBeacon('/api/webi/event',new Blob([b],{type:'text/plain'})):fetch('/api/webi/event',{method:'POST',body:b,keepalive:true})}catch{}}
+function track(type){try{const b=JSON.stringify({type,who:A.who,s:SID,w:WID});navigator.sendBeacon?navigator.sendBeacon('/api/webi/event',new Blob([b],{type:'text/plain'})):fetch('/api/webi/event',{method:'POST',body:b,keepalive:true})}catch{}}
 track('view');
 
 function show(n){step=n;for(let i=1;i<=5;i++)$('#s'+i).hidden=i!==n;
@@ -309,7 +321,7 @@ $('#go1').addEventListener('click',async()=>{
   startedAt=startedAt||new Date().toISOString();
   $('#hello-name').textContent=pn;
   track('pick');
-  try{const r=await fetch('/api/webi/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'status',email:em})}).then(r=>r.json());if(r.answered){show(5);return}}catch{}
+  try{const r=await fetch('/api/webi/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'status',email:em,webinar:WID})}).then(r=>r.json());if(r.answered){show(5);return}}catch{}
   show(2);
 });
 
@@ -332,6 +344,30 @@ $('#go2').addEventListener('click',()=>{let first=null;
   if(first){first.scrollIntoView({behavior:'smooth',block:'center'});return}
   show(3)});
 
+/* Pays : tous les pays, recherche par code (FR) ou par nom (France, belg…). Code postal seulement pour la France. */
+(()=>{const inp=$('#pays'),list=$('#pays-list'),cpb=$('#cp-block');let items=[],sel=0;cpb.hidden=true;
+const norm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+let RN=null;try{RN=new Intl.DisplayNames(['fr'],{type:'region'})}catch{}
+const ALIAS={GB:'uk angleterre royaume uni',US:'usa etats unis amerique',AE:'emirats dubai',NL:'hollande',CI:'cote d ivoire',CD:'rdc congo kinshasa',CG:'congo brazzaville',KR:'coree du sud',KP:'coree du nord',CZ:'tchequie republique tcheque',MK:'macedoine',XK:'kosovo'};
+const ALL='AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW'.split(' ').map(c=>{let n=c;try{n=(RN&&RN.of(c))||c}catch{}return{c,n,k:norm(n),a:ALIAS[c]||''}}).sort((a,b)=>a.n.localeCompare(b.n,'fr'));
+const flag=c=>String.fromCodePoint(...[...c].map(ch=>0x1f1a5+ch.charCodeAt(0)));
+const label=x=>flag(x.c)+' '+x.n;
+function match(q){const n=norm(q);if(!n)return['FR','BE','CH','LU','MC','CA','MA','TN','DZ'].map(c=>ALL.find(x=>x.c===c));
+ const sc=x=>x.c.toLowerCase()===n||x.a.split(' ').includes(n)?0:x.k.startsWith(n)?1:x.a.split(' ').some(w=>w.startsWith(n))?2:x.k.split(' ').some(w=>w.startsWith(n))?3:x.k.includes(n)?4:9;
+ return ALL.map(x=>[sc(x),x]).filter(([v])=>v<9).sort((a,b)=>a[0]-b[0]||a[1].n.localeCompare(b[1].n,'fr')).slice(0,8).map(([,x])=>x)}
+function close(){list.hidden=true;inp.setAttribute('aria-expanded','false')}
+function render(){list.innerHTML='';if(!items.length){const li=document.createElement('li');li.className='none';li.textContent='Aucun pays trouvé';list.append(li)}
+ items.forEach((x,i)=>{const li=document.createElement('li');li.role='option';li.setAttribute('aria-selected',i===sel);li.textContent=label(x);const sm=document.createElement('small');sm.textContent=x.c;li.append(sm);li.addEventListener('mousedown',ev=>{ev.preventDefault();pick(x)});list.append(li)});
+ list.hidden=false;inp.setAttribute('aria-expanded','true')}
+function pick(x){inp.dataset.c=x.c;inp.value=label(x);close();clearErr('pays');cpb.hidden=x.c!=='FR';if(x.c!=='FR')clearErr('postcode')}
+function open(){const cur=ALL.find(x=>x.c===inp.dataset.c);items=match(cur&&inp.value===label(cur)?'':inp.value);sel=0;render()}
+inp.addEventListener('focus',()=>{inp.select();open()});
+inp.addEventListener('input',()=>{delete inp.dataset.c;cpb.hidden=true;open()});
+inp.addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(list.hidden)return open();sel=(sel+(e.key==='ArrowDown'?1:items.length-1))%Math.max(1,items.length);render();list.children[sel]?.scrollIntoView({block:'nearest'})}
+ else if(e.key==='Enter'&&!list.hidden){e.preventDefault();if(items[sel])pick(items[sel])}else if(e.key==='Escape')close()});
+inp.addEventListener('blur',()=>{setTimeout(close,120);if(!inp.dataset.c&&inp.value.trim()){const n=norm(inp.value),x=ALL.find(y=>y.c.toLowerCase()===n||y.k===n);if(x)pick(x)}});
+})();
+
 /* Code postal → ville */
 let cpTimer;$('#cp').addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,5);$('#city').textContent='';clearErr('postcode');clearTimeout(cpTimer);
   if(e.target.value.length===5)cpTimer=setTimeout(async()=>{try{const f=(await fetch('https://api-adresse.data.gouv.fr/search/?type=municipality&limit=1&q='+e.target.value).then(r=>r.json())).features?.[0];$('#city').textContent=f?'📍 '+f.properties.city:''}catch{}},200)});
@@ -341,10 +377,12 @@ $('#go3').addEventListener('click',async()=>{let first=null;
   const src=A.source==='Autre'?$('#source-other').value.trim():A.source;
   if(!prof){const _e=err('profession',A.profession==='Autre'?'Écrivez votre profession.':'Choisissez votre profession.');first=first||_e}
   if(!src){const _e=err('source',A.source==='Autre'?'Écrivez où vous l’avez découvert.':'Choisissez une réponse.');first=first||_e}
-  if(!/^\d{5}$/.test($('#cp').value)){const _e=err('postcode','Le code postal fait 5 chiffres.');first=first||_e}
+  const pays=$('#pays').dataset.c||'';
+  if(!pays){const _e=err('pays','Choisissez votre pays dans la liste.');first=first||_e}
+  if(pays==='FR'&&!/^\d{5}$/.test($('#cp').value)){const _e=err('postcode','Le code postal fait 5 chiffres.');first=first||_e}
   if(first){first.scrollIntoView({behavior:'smooth',block:'center'});return}
   const btn=$('#go3'),sm=$('#send-msg');btn.disabled=true;btn.textContent='Envoi…';sm.textContent='';
-  try{const r=await fetch('/api/webi/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'answer',who:A.who,name:A.name,prenom:A.prenom,nom:A.nom,email:A.email,rating:A.rating,learned:A.learned,length:A.length,tryApp:A.tryApp,profession:prof,source:src,postcode:$('#cp').value,topic:$('#topic').value,message:$('#message').value,startedAt})});
+  try{const r=await fetch('/api/webi/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'answer',webinar:WID,who:A.who,name:A.name,prenom:A.prenom,nom:A.nom,email:A.email,rating:A.rating,learned:A.learned,length:A.length,tryApp:A.tryApp,profession:prof,source:src,pays,postcode:pays==='FR'?$('#cp').value:'',topic:$('#topic').value,message:$('#message').value,startedAt})});
     const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error);ref=d.ref;rid=d.id;
   }catch{sm.textContent='L’envoi n’a pas abouti. Vérifiez votre connexion puis réessayez.';btn.disabled=false;btn.textContent='Envoyer mes réponses';return}
   btn.disabled=false;btn.textContent='Envoyer mes réponses';

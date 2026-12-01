@@ -31,6 +31,7 @@
     <button class="cta" type="submit">Entrer</button>
   </form>
   <p class="note">Chacun a son propre code. Ce téléphone reste connecté à ton nom : chaque scan de ton QR code est compté pour toi.</p>
+  <p class="note ver-login">Version v5.5</p>
 </main>
 
 <!-- Application -->
@@ -46,9 +47,12 @@
     <section class="pane" id="pane-qr" aria-label="QR code">
       <div class="qr-wrap">
         <p class="qr-hello">Bonjour <b id="qr-name"></b></p>
+        <div class="chips webi-sel" id="qr-webi" role="radiogroup" aria-label="Webinaire" hidden><button type="button" data-w="1">Webinaire 1</button><button type="button" data-w="2">Webinaire 2</button><button type="button" data-w="3">Webinaire 3</button></div>
         <div class="qr-card"><div id="qr"></div><img class="qr-panda" src="/img/icon.png" alt=""><div class="qr-bear" hidden><div class="qr-disc"><img src="/noel/img/nounours-qr.webp" alt=""></div><img class="qr-pop" src="/noel/img/nounours-qr.webp" alt="Nounours"></div><div class="qr-crown" hidden><svg viewBox="0 0 64 48" aria-label="Couronne"><path d="M6 40 L3 12 L18 24 L32 4 L46 24 L61 12 L58 40 Z" fill="#f2c75c" stroke="#a8762c" stroke-width="2.5" stroke-linejoin="round"/><rect x="6" y="38" width="52" height="7" rx="2" fill="#d9a441" stroke="#a8762c" stroke-width="2"/><circle cx="32" cy="4" r="3.4" fill="#f2c75c" stroke="#a8762c" stroke-width="2"/><circle cx="3" cy="12" r="3" fill="#f2c75c" stroke="#a8762c" stroke-width="2"/><circle cx="61" cy="12" r="3" fill="#f2c75c" stroke="#a8762c" stroke-width="2"/></svg></div></div>
         <p class="qr-offer"><strong>3 mois de PandaSmile offerts</strong>Faites scanner ce code aux praticiens</p>
         <p class="qr-link"><span id="qr-url"></span><button type="button" id="copy" class="mini">Copier</button></p>
+        <p class="note ver-login">Version du site : v5.5</p>
+        <p class="qr-hint" id="webi-screen" hidden>Écran à partager sur Zoom : <a id="webi-screen-a" target="_blank" rel="noopener"></a></p>
         <p class="qr-hint" id="swipe-hint" hidden>Glisse vers la gauche pour voir les stats en direct →</p>
       </div>
     </section>
@@ -57,6 +61,7 @@
       <div class="pad">
         <div class="live"><span class="dot"></span><span id="live-txt">Chargement…</span><button type="button" class="mini" id="refresh">Actualiser</button></div>
         <div class="filters">
+          <div class="chips webi-sel" id="f-webi" role="radiogroup" aria-label="Webinaire" hidden><button type="button" data-w="1">Webinaire 1</button><button type="button" data-w="2">Webinaire 2</button><button type="button" data-w="3">Webinaire 3</button></div>
           <div class="chips" id="f-period" role="radiogroup" aria-label="Période">
             <button type="button" data-v="today" class="on">Aujourd’hui</button>
             <button type="button" data-v="24h">24 h</button>
@@ -80,6 +85,7 @@
             <article class="block"><h2>Profession</h2><div id="w-prof" class="bars"></div></article>
             <article class="block"><h2>Comment ils ont connu le webinaire</h2><div id="w-source" class="bars"></div></article>
             <article class="block"><h2>Durée du webinaire</h2><div id="w-length" class="bars"></div></article>
+            <article class="block"><h2>Pays</h2><div id="w-country" class="bars"></div></article>
             <article class="block"><h2>Départements</h2><div id="w-dept" class="bars"></div></article>
           </div>
           <article class="block"><h2>Sujets proposés pour le prochain webinaire</h2><ul class="feed" id="w-topics"></ul></article>

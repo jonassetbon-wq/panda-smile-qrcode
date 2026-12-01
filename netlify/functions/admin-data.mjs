@@ -1,5 +1,5 @@
 import { json, readToken, readAll, people } from "./lib/common.mjs";
-import { attendees, WEBINAR } from "./lib/webinar.mjs";
+import { attendees, WEBINAR, WEBINARS } from "./lib/webinar.mjs";
 import { NOEL, readState } from "./lib/noel.mjs";
 import { GALETTE } from "./lib/galette.mjs";
 
@@ -12,7 +12,7 @@ export default async (req) => {
     generatedAt: new Date().toISOString(),
     people: people.map(({ id, label, fullName }) => ({ id, label, fullName })),
     scans, events, leads, logins,
-    webinar: { ...WEBINAR, attendees }, webi, webiEvents,
+    webinar: { ...WEBINAR, attendees }, webinars: WEBINARS, webi, webiEvents,
     noelGame: NOEL, noel, noelEvents, noelState,
     galetteEvent: GALETTE, galette, galetteEvents,
   });

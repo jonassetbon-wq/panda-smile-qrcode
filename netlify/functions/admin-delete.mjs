@@ -8,6 +8,23 @@ export default async (req) => {
   let b;
   try { b = await req.json(); } catch { return json({ error: "Requête invalide" }, 400); }
 
+  if (b.reset === true && b.cat === "webi" && /^webi-\d$/.test(b.webinar || "")) {
+    // Webinaire : on n'efface que le webinaire choisi (réponses, index e-mail, statistiques de la page).
+    let n = 0;
+    const answers = store("webi"), idx = store("webiidx"), ev = store("webievents");
+    const gone = new Set();
+    for (const x of (await answers.list()).blobs) {
+      const r = await answers.get(x.key, { type: "json" });
+      if ((r?.webinar || "webi-1") === b.webinar) { await answers.delete(x.key); gone.add(x.key); n++; }
+    }
+    for (const x of (await idx.list()).blobs) { if (gone.has(await idx.get(x.key))) { await idx.delete(x.key); n++; } }
+    for (const x of (await ev.list()).blobs) {
+      const e = await ev.get(x.key, { type: "json" });
+      if ((e?.w || "webi-1") === b.webinar) { await ev.delete(x.key); n++; }
+    }
+    return json({ ok: true, deleted: n });
+  }
+
   if (b.reset === true) {
     // Remise à zéro de la catégorie affichée : journée de l'orthodontie (par défaut) ou webinaire.
     let n = 0;
