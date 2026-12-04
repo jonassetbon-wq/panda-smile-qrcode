@@ -80,11 +80,11 @@ function setCat(c, quiet) {
   const w = c === 'webi', n = c === 'noel', g = c === 'galette';
   $('#webi-stats').hidden = !w; $('#noel-stats').hidden = !n; $('#galette-stats').hidden = !g; $('#jo-stats').hidden = w || n || g; $('#jo-selects').hidden = w || n || g;
   $('#q').placeholder = n || g ? 'Rechercher un nom, un e-mail, un téléphone…' : w ? 'Rechercher un nom, une profession, une ville…' : 'Rechercher un nom, un cabinet, une ville…';
-  $('#reset-note').textContent = g ? 'Efface toutes les inscriptions à la galette des rois. Les autres catégories ne changent pas.' : n ? 'Efface toutes les participations au jeu de Noël, le poids réel et les gagnants. Le webinaire et la journée de l’orthodontie ne changent pas.' : w ? 'Efface toutes les réponses au questionnaire du webinaire. Les stats de la journée de l’orthodontie ne changent pas.' : 'Efface tous les scans et tous les inscrits de la journée de l’orthodontie (par exemple après les essais). Le webinaire et les codes des ambassadeurs ne changent pas.';
+  $('#reset-note').textContent = g ? 'Efface toutes les inscriptions à la galette des rois. Les autres catégories ne changent pas.' : n ? noelResetNote() : w ? 'Efface toutes les réponses au questionnaire du webinaire. Les stats de la journée de l’orthodontie ne changent pas.' : 'Efface tous les scans et tous les inscrits de la journée de l’orthodontie (par exemple après les essais). Le webinaire et les codes des ambassadeurs ne changent pas.';
   $('#sort option[value=dept]').textContent = n ? 'Plus justes d’abord' : g ? 'Nom' : 'Département';
-  $('#export').textContent = g ? 'Exporter les inscrits à la galette en Excel' : n ? 'Exporter le jeu de Noël en Excel' : w ? 'Exporter le webinaire en Excel' : 'Exporter tout en Excel';
+  $('#export').textContent = g ? 'Exporter les inscrits à la galette en Excel' : n ? `Exporter le jeu de Noël (${PL().city}) en Excel` : w ? 'Exporter le webinaire en Excel' : 'Exporter tout en Excel';
   mapFitted = false;
-  if (w) setWebi(WN); else drawQR();
+  if (w) setWebi(WN); else if (n) setNoel(NG); else drawQR();
   if (!quiet) render();
 }
 $('#cat').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.dataset.v !== CAT) setCat(b.dataset.v); });
@@ -100,6 +100,24 @@ panes.addEventListener('scroll', () => {
 
 /* ---------- QR code ---------- */
 const isNoelQR = () => !!session?.admin && CAT === 'noel';
+/* Deux jeux de Noël : M = Melun (le nounours, /noel) et A = Auxerre (l'hippopotame, /noel-a). Mêmes règles, données séparées. */
+let NG = 'm';
+try { if (localStorage.getItem('ps-noel') === 'a') NG = 'a'; } catch {}
+const NK = () => (NG === 'a' ? { p: 'noelA', e: 'noelAEvents', s: 'noelAState' } : { p: 'noel', e: 'noelEvents', s: 'noelState' });
+const PL = () => (NG === 'a' ? { e: '🦛', n: 'l’hippopotame', N: 'L’hippopotame', de: 'de l’hippopotame', city: 'Auxerre', path: '/noel-a', img: '/noel-a/img/hippo-qr.webp' } : { e: '🧸', n: 'le nounours', N: 'Le nounours', de: 'du nounours', city: 'Melun', path: '/noel', img: '/noel/img/nounours-qr.webp' });
+const noelResetNote = () => `Efface seulement le jeu de Noël de ${PL().city} : participations, poids réel et gagnants. L’autre jeu de Noël et les autres catégories ne changent pas.`;
+function setNoel(g) {
+  NG = g; try { localStorage.setItem('ps-noel', g); } catch {}
+  document.querySelectorAll('.noel-sel button').forEach((b) => { const on = b.dataset.n === g; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+  const p = PL();
+  document.querySelectorAll('.qr-bear img').forEach((i) => { i.src = p.img; i.alt = i.classList.contains('qr-pop') ? p.N : ''; });
+  document.querySelectorAll('.n-plush').forEach((x) => (x.textContent = p.n));
+  document.querySelectorAll('.n-plush-de').forEach((x) => (x.textContent = p.de));
+  document.querySelectorAll('.n-plush-e').forEach((x) => (x.textContent = p.e));
+  if (CAT === 'noel') $('#reset-note').textContent = noelResetNote();
+  drawQR(); if (DATA) render();
+}
+document.querySelectorAll('.noel-sel').forEach((box) => box.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.dataset.n !== NG) setNoel(b.dataset.n); }));
 const isGaletteQR = () => !!session?.admin && CAT === 'galette';
 /* Webinaires 1, 2, 3 : un questionnaire et un QR code chacun (/w, /w2, /w3). Le 2 est le webinaire du 1er décembre 2026. */
 let WN = 2;
@@ -114,7 +132,7 @@ function setWebi(n) {
   drawQR(); render();
 }
 document.querySelectorAll('.webi-sel').forEach((box) => box.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && +b.dataset.w !== WN) setWebi(+b.dataset.w); }));
-function myUrl() { return isNoelQR() ? `${location.origin}/noel` : isGaletteQR() ? `${location.origin}/galette` : isWebiQR() ? location.origin + webiPath() : `${location.origin}/s/${session.id}`; }
+function myUrl() { return isNoelQR() ? location.origin + PL().path : isGaletteQR() ? `${location.origin}/galette` : isWebiQR() ? location.origin + webiPath() : `${location.origin}/s/${session.id}`; }
 function drawQR() {
   if (!session) return;
   const n = isNoelQR(), g = isGaletteQR();
@@ -122,6 +140,7 @@ function drawQR() {
   $('.qr-card').classList.toggle('noel', n); $('.qr-card').classList.toggle('galette', g);
   const w = isWebiQR();
   document.querySelectorAll('.webi-sel').forEach((x) => (x.hidden = !w)); $('#webi-screen').hidden = !w;
+  document.querySelectorAll('.noel-sel').forEach((x) => (x.hidden = !n));
   if (w) { const sc = WN > 1 ? `/w${WN}/ecran` : '/w/ecran.html'; $('#webi-screen-a').href = sc; $('#webi-screen-a').textContent = location.host + sc; }
   const qr = qrcode(0, 'H'); qr.addData(myUrl()); qr.make();
   $('#qr').innerHTML = qr.createSvgTag({ cellSize: 8, margin: 0, scalable: true });
@@ -362,7 +381,7 @@ $('#leads').addEventListener('click', async (e) => {
   if (nb) {
     if (!armed(nb, 'Appuie encore pour supprimer définitivement')) return;
     nb.disabled = true; nb.textContent = 'Suppression…';
-    if (await adminPost({ noelId: nb.dataset.id, t: nb.dataset.t })) { DATA.noel = DATA.noel.filter((x) => x.id !== nb.dataset.id); render(); load(); }
+    if (await adminPost({ noelId: nb.dataset.id, t: nb.dataset.t, game: NG })) { const k = NK().p; DATA[k] = (DATA[k] || []).filter((x) => x.id !== nb.dataset.id); render(); load(); }
     else { nb.disabled = false; nb.textContent = 'Échec, réessaie'; }
     return;
   }
@@ -384,7 +403,7 @@ $('#reset').addEventListener('click', async (e) => {
   const b = e.currentTarget;
   if (!armed(b, 'Appuie encore : tout sera effacé')) return;
   b.disabled = true; b.textContent = 'Effacement…';
-  const ok = await adminPost(CAT === 'webi' ? { reset: true, cat: CAT, webinar: WID() } : { reset: true, cat: CAT });
+  const ok = await adminPost(CAT === 'webi' ? { reset: true, cat: CAT, webinar: WID() } : CAT === 'noel' ? { reset: true, cat: CAT, game: NG } : { reset: true, cat: CAT });
   b.disabled = false; b.textContent = ok ? 'Stats remises à zéro ✓' : 'Échec, réessaie';
   setTimeout(() => (b.textContent = 'Remettre les stats à zéro'), 3000);
   load();
@@ -578,14 +597,14 @@ function exportWebi() {
 
 /* ---------- Jeu de Noël ---------- */
 const gfmt = (g) => (g == null ? '–' : g < 1000 ? `${g} g` : `${(g / 1000).toLocaleString('fr-FR', { minimumFractionDigits: g % 1000 ? 1 : 0, maximumFractionDigits: 3 })} kg`);
-function noelAll() { return (DATA.noel || []).slice().sort((a, b) => b.t.localeCompare(a.t)); }
+function noelAll() { return (DATA[NK().p] || []).slice().sort((a, b) => b.t.localeCompare(a.t)); }
 function noelFiltered() {
   const from = since();
   const inP = (x) => Date.parse(x.t) >= from;
-  return { parts: noelAll().filter(inP), events: (DATA.noelEvents || []).filter(inP) };
+  return { parts: noelAll().filter(inP), events: (DATA[NK().e] || []).filter(inP) };
 }
-const NST = () => DATA.noelState || { realWeight: null, casque: null, peluche: null, history: [] };
-const partById = (id) => (DATA.noel || []).find((x) => x.id === id);
+const NST = () => DATA[NK().s] || { realWeight: null, casque: null, peluche: null, history: [] };
+const partById = (id) => (DATA[NK().p] || []).find((x) => x.id === id);
 let nChart;
 function renderNoel() {
   const { parts, events } = noelFiltered();
@@ -630,7 +649,7 @@ function renderNoelChart(parts, target) {
   };
   if (nChart) { nChart.data = cfg.data; nChart.options = cfg.options; nChart.update('none'); } else nChart = new Chart(box, cfg);
 }
-const LOTS = { casque: '🎧 Casque JBL Tune 680NC', peluche: '🧸 Le nounours' };
+const LOTS = new Proxy({}, { get: (_, k) => (k === 'casque' ? (NG === 'a' ? '🎧 Casque JBL' : '🎧 Casque JBL Tune 680NC') : `${PL().e} ${PL().N}`) });
 /* Participants classés du pronostic le plus juste au moins juste (à écart égal : le premier arrivé d'abord). */
 function ranked() {
   const st = NST(); if (!st.realWeight) return [];
@@ -652,7 +671,7 @@ function pickButtons(r, st, compact) {
   for (const kind of ['casque', 'peluche']) {
     const other = kind === 'casque' ? 'peluche' : 'casque';
     if (st[kind]?.id === r.id || st[other]?.id === r.id) continue;
-    out.push(`<button type="button" class="btn ${kind === 'casque' ? '' : 'red'} pick-noel${compact ? ' sm' : ''}" data-kind="${kind}" data-id="${esc(r.id)}" title="${kind === 'casque' ? 'Donner le casque' : 'Donner le nounours'}">${compact ? (kind === 'casque' ? '🎧' : '🧸') : kind === 'casque' ? '🎧 Donner le casque' : '🧸 Donner le nounours'}</button>`);
+    out.push(`<button type="button" class="btn ${kind === 'casque' ? '' : 'red'} pick-noel${compact ? ' sm' : ''}" data-kind="${kind}" data-id="${esc(r.id)}" title="${kind === 'casque' ? 'Donner le casque' : 'Donner ' + PL().n}">${compact ? (kind === 'casque' ? '🎧' : PL().e) : kind === 'casque' ? '🎧 Donner le casque' : `${PL().e} Donner ${PL().n}`}</button>`);
   }
   return out.join('');
 }
@@ -671,7 +690,7 @@ function renderDraw() {
 let SIDE = 'all';
 function renderScale(st) {
   const box = $('#n-rank');
-  if (!st.realWeight) { box.innerHTML = '<li class="muted">Entre le poids réel pour voir tous les participants rangés autour du poids du nounours.</li>'; return; }
+  if (!st.realWeight) { box.innerHTML = `<li class="muted">Entre le poids réel pour voir tous les participants rangés autour du poids ${PL().de}.</li>`; return; }
   const W = st.realWeight, all = noelAll();
   const groups = new Map();
   all.forEach((r) => { if (!groups.has(r.guess)) groups.set(r.guess, []); groups.get(r.guess).push(r); });
@@ -684,10 +703,10 @@ function renderScale(st) {
     const ppl = groups.get(g).sort((a, b) => a.t.localeCompare(b.t));
     return `<li class="lvl ${side}"><span class="wt"><b>${gfmt(g)}</b><small>${sign(g)}${gfmt(Math.abs(g - W))}</small></span><span class="ppl">${ppl.map((r) => {
       const won = st.casque?.id === r.id ? ' won-c' : st.peluche?.id === r.id ? ' won-p' : '';
-      return `<span class="pp${won}"><span class="pn">${esc(r.prenom)} ${esc(r.nom.charAt(0))}.${won ? (won === ' won-c' ? ' 🎧' : ' 🧸') : ''}</span>${pickButtons(r, st, true)}</span>`;
+      return `<span class="pp${won}"><span class="pn">${esc(r.prenom)} ${esc(r.nom.charAt(0))}.${won ? (won === ' won-c' ? ' 🎧' : ' ' + PL().e) : ''}</span>${pickButtons(r, st, true)}</span>`;
     }).join('')}</span></li>`;
   };
-  const center = `<li class="lvl center"><span class="bear-w">🧸 Le nounours pèse <b>${gfmt(W)}</b></span>${exact.length ? `<span class="ppl">${exact.map((g) => groups.get(g).map((r) => { const won = st.casque?.id === r.id ? ' won-c' : st.peluche?.id === r.id ? ' won-p' : ''; return `<span class="pp${won}"><span class="pn">${esc(r.prenom)} ${esc(r.nom.charAt(0))}.${won ? (won === ' won-c' ? ' 🎧' : ' 🧸') : ''}</span>${pickButtons(r, st, true)}</span>`; }).join('')).join('')}</span>` : '<span class="meta">Personne n’a trouvé le poids exact.</span>'}</li>`;
+  const center = `<li class="lvl center"><span class="bear-w">${PL().e} ${PL().N} pèse <b>${gfmt(W)}</b></span>${exact.length ? `<span class="ppl">${exact.map((g) => groups.get(g).map((r) => { const won = st.casque?.id === r.id ? ' won-c' : st.peluche?.id === r.id ? ' won-p' : ''; return `<span class="pp${won}"><span class="pn">${esc(r.prenom)} ${esc(r.nom.charAt(0))}.${won ? (won === ' won-c' ? ' 🎧' : ' ' + PL().e) : ''}</span>${pickButtons(r, st, true)}</span>`; }).join('')).join('')}</span>` : '<span class="meta">Personne n’a trouvé le poids exact.</span>'}</li>`;
   const nA = above.reduce((n, g) => n + groups.get(g).length, 0), nB = below.reduce((n, g) => n + groups.get(g).length, 0);
   const chips = `<li class="scale-chips"><div class="chips">${[['all', `Tous (${all.length})`], ['above', `Au-dessus (${nA})`], ['below', `En dessous (${nB})`]].map(([v, l]) => `<button type="button" data-side="${v}" class="${SIDE === v ? 'on' : ''}">${l}</button>`).join('')}</div></li>`;
   box.innerHTML = chips + (SIDE !== 'below' ? above.map((g) => row(g, 'up')).join('') : '') + center + (SIDE !== 'above' ? below.map((g) => row(g, 'down')).join('') : '');
@@ -697,11 +716,11 @@ $('#n-rank').addEventListener('click', (e) => { const c = e.target.closest('[dat
 async function noelAction(body) {
   $('#n-err').textContent = '';
   try {
-    const r = await fetch('/api/admin/noel', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.token }, body: JSON.stringify(body) });
+    const r = await fetch('/api/admin/noel', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.token }, body: JSON.stringify({ ...body, game: NG }) });
     const d = await r.json().catch(() => ({}));
     if (r.status === 401) { $('#logout').click(); return false; }
     if (!r.ok) { $('#n-err').textContent = d.error || 'Échec, réessaie.'; render(); return false; }
-    DATA.noelState = d.state; render(); return true;
+    DATA[NK().s] = d.state; render(); return true;
   } catch { $('#n-err').textContent = 'Pas de connexion internet.'; return false; }
 }
 $('#n-weight-save').addEventListener('click', () => noelAction({ action: 'weight', grams: Number($('#n-weight').value) }));
@@ -709,7 +728,7 @@ $('#n-weight').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#n
 function goLeads() { const i = tabs.findIndex(([id]) => id === 'pane-leads'); if (i >= 0) panes.scrollTo({ left: i * panes.clientWidth, behavior: 'smooth' }); }
 $('#n-see').addEventListener('click', goLeads);
 async function onPick(b) {
-  if (!armed(b, b.dataset.kind === 'casque' ? 'Confirmer : casque' : 'Confirmer : nounours')) return;
+  if (!armed(b, b.dataset.kind === 'casque' ? 'Confirmer : casque' : `Confirmer : ${PL().n.replace(/^l’|^le /, '')}`)) return;
   b.disabled = true;
   await noelAction({ action: 'pick', kind: b.dataset.kind, id: b.dataset.id });
 }
@@ -726,10 +745,10 @@ function renderNoelLeads() {
   const s = $('#sort').value;
   const near = (r) => (st.realWeight ? Math.abs(r.guess - st.realWeight) : r.guess);
   rows.sort(s === 'old' ? (a, b) => a.t.localeCompare(b.t) : s === 'name' ? (a, b) => a.nom.localeCompare(b.nom, 'fr') : s === 'dept' ? (a, b) => near(a) - near(b) || a.t.localeCompare(b.t) : (a, b) => b.t.localeCompare(a.t));
-  $('#leads-count').textContent = `${rows.length} participation${rows.length > 1 ? 's' : ''} au jeu de Noël${F.period !== 'all' ? ' sur la période' : ''}`;
+  $('#leads-count').textContent = `${rows.length} participation${rows.length > 1 ? 's' : ''} au jeu de Noël (${PL().city})${F.period !== 'all' ? ' sur la période' : ''}`;
   const dd = (k, v) => (v ? `<dt>${k}</dt><dd>${esc(v)}</dd>` : '');
   $('#leads').innerHTML = rows.length ? rows.map((r) => {
-    const badges = (st.casque?.id === r.id ? '<span class="badge gold">Casque</span>' : '') + (st.peluche?.id === r.id ? '<span class="badge bear">Nounours</span>' : '') + (target && r.guess === target ? '<span class="badge ok">Bonne réponse</span>' : '');
+    const badges = (st.casque?.id === r.id ? '<span class="badge gold">Casque</span>' : '') + (st.peluche?.id === r.id ? `<span class="badge bear">${PL().N}</span>` : '') + (target && r.guess === target ? '<span class="badge ok">Bonne réponse</span>' : '');
     return `<li><details class="lead"><summary><span class="pdot" style="background:${target && r.guess === target ? '#ffd166' : '#e5484d'}"></span><span class="nm">${esc(r.prenom)} ${esc(r.nom)}${badges}</span><span class="when">${frDate(r.t)}</span><span class="sub">Pronostic <b>${gfmt(r.guess)}</b>${st.realWeight ? ` · écart ${gfmt(Math.abs(r.guess - st.realWeight))}` : ''}</span></summary>
     <dl>${dd('E-mail', r.email)}${dd('Téléphone', r.tel)}${dd('Pronostic', gfmt(r.guess))}${dd('Téléphone utilisé', [r.device, r.os].filter(Boolean).join(' · '))}${dd('Rempli en', Number.isFinite(r.durationSec) ? r.durationSec + ' s' : '')}</dl>
     <div class="pick">${pickButtons(r, st)}</div>
@@ -742,14 +761,14 @@ function exportNoel() {
   const wb = XLSX.utils.book_new();
   const add = (name, rows, widths) => { const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{ Info: 'Aucune donnée' }]); if (rows.length) ws['!autofilter'] = { ref: ws['!ref'] }; if (widths) ws['!cols'] = widths.map((w) => ({ wch: w })); XLSX.utils.book_append_sheet(wb, ws, name); };
   const dt = (t) => new Date(t).toLocaleString('fr-FR', { timeZone: TZ });
-  add('Participations', parts.map((r) => ({ 'Date et heure': dt(r.t), Prénom: r.prenom, Nom: r.nom, 'E-mail': r.email, Téléphone: r.tel, 'Pronostic (g)': r.guess, 'Écart (g)': st.realWeight ? Math.abs(r.guess - st.realWeight) : '', Gagnant: st.casque?.id === r.id ? 'Casque' : st.peluche?.id === r.id ? 'Nounours' : '', 'Rempli en (s)': r.durationSec ?? '' })), [18, 14, 16, 28, 15, 12, 10, 10, 14, 10]);
+  add('Participations', parts.map((r) => ({ 'Date et heure': dt(r.t), Prénom: r.prenom, Nom: r.nom, 'E-mail': r.email, Téléphone: r.tel, 'Pronostic (g)': r.guess, 'Écart (g)': st.realWeight ? Math.abs(r.guess - st.realWeight) : '', Gagnant: st.casque?.id === r.id ? 'Casque' : st.peluche?.id === r.id ? PL().N : '', 'Rempli en (s)': r.durationSec ?? '' })), [18, 14, 16, 28, 15, 12, 10, 10, 14, 10]);
   const near = (r) => (st.realWeight ? Math.abs(r.guess - st.realWeight) : 0);
   if (st.realWeight) add('Classement', parts.slice().sort((a, b) => near(a) - near(b) || a.t.localeCompare(b.t)).map((r, i) => ({ Rang: i + 1, Prénom: r.prenom, Nom: r.nom, 'Pronostic (g)': r.guess, 'Écart (g)': near(r), Téléphone: r.tel, 'E-mail': r.email })), [6, 14, 16, 12, 10, 15, 28]);
   const by = []; for (let g = 100; g <= 3000; g += 100) by.push({ Pronostic: gfmt(g), 'Grammes': g, Nombre: parts.filter((r) => r.guess === g).length });
   add('Par poids', by, [12, 10, 9]);
   add('Historique', (st.history || []).map((h) => ({ 'Date et heure': dt(h.t), Action: h.what })), [18, 70]);
   const stamp = new Date().toLocaleString('fr-FR', { timeZone: TZ }).replace(/[/:]/g, '-').replace(/\s/g, '_');
-  XLSX.writeFile(wb, `PandaSmile_jeu_noel_${stamp}.xlsx`);
+  XLSX.writeFile(wb, `PandaSmile_jeu_noel_${PL().city}_${stamp}.xlsx`);
 }
 
 /* ---------- Galette des rois ---------- */

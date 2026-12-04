@@ -1,19 +1,21 @@
 import { store, json, newId, keyFor, parseUA } from "./lib/common.mjs";
-import { NOEL, WEIGHTS, normPhone, isOpen, idxKeys, fmtWeight } from "./lib/noel.mjs";
+import { gameOf, WEIGHTS, normPhone, isOpen, idxKeys, fmtWeight } from "./lib/noel.mjs";
 
 const clean = (v, n = 200) => String(v ?? "").trim().slice(0, n);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /*
-  POST /api/noel/submit  { prenom, nom, email, tel, guess, consent, startedAt, s }
-  Une seule participation par e-mail et par téléphone : la première compte, les suivantes sont refusées.
+  POST /api/noel/submit  { game, prenom, nom, email, tel, guess, consent, startedAt, s }
+  game : "a" = Auxerre (/noel-a), sinon Melun (/noel). Chaque jeu a ses propres participations.
+  Une seule participation par e-mail et par téléphone dans chaque jeu : la première compte, les suivantes sont refusées.
 */
 export default async (req) => {
   if (req.method !== "POST") return json({ error: "Méthode non autorisée" }, 405);
-  if (!isOpen()) return json({ error: "Le jeu est terminé.", closed: true }, 403);
   let b;
   try { b = await req.json(); } catch { return json({ error: "Requête invalide" }, 400); }
+  if (!isOpen(gameOf(b.game))) return json({ error: "Le jeu est terminé.", closed: true }, 403);
 
+  const G = gameOf(b.game);
   const prenom = clean(b.prenom, 60), nom = clean(b.nom, 80);
   const email = clean(b.email, 150).toLowerCase();
   const tel = clean(b.tel, 30);
@@ -29,7 +31,7 @@ export default async (req) => {
   if (b.consent !== true) bad.push("consent");
   if (bad.length) return json({ error: "Champs manquants ou invalides", fields: bad }, 400);
 
-  const parts = store("noel"), idx = store("noelidx");
+  const parts = store(G.stores.parts), idx = store(G.stores.idx);
   const keys = idxKeys(email, phone);
   for (const k of keys) {
     const old = await idx.get(k);
@@ -44,7 +46,7 @@ export default async (req) => {
   const started = Date.parse(b.startedAt);
   const ua = parseUA(req.headers.get("user-agent") || "");
   const rec = {
-    id, t, game: NOEL.id,
+    id, t, game: G.id,
     prenom, nom, email, tel, phone, guess,
     consent: true,
     s: clean(b.s, 40),

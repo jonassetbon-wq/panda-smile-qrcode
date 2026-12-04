@@ -243,4 +243,5 @@ select{background:var(--night-2);border:1px solid var(--line);border-radius:12px
 .ver{color:var(--muted);font-size:.7rem;font-weight:700;opacity:.8}
 .ver-login{text-align:center;font-size:.72rem}
 .webi-sel{justify-content:center}
+.noel-sel{justify-content:center}
 #webi-screen a{color:var(--sky)}

@@ -28,7 +28,7 @@ export default async (req) => {
   if (b.reset === true) {
     // Remise à zéro de la catégorie affichée : journée de l'orthodontie (par défaut) ou webinaire.
     let n = 0;
-    const names = b.cat === "webi" ? ["webi", "webiidx", "webievents"] : b.cat === "noel" ? ["noel", "noelidx", "noelevents", "noelstate"] : b.cat === "galette" ? ["galette", "galetteidx", "galetteevents"] : ["leads", "leadidx", "scans", "seen", "events"];
+    const names = b.cat === "webi" ? ["webi", "webiidx", "webievents"] : b.cat === "noel" ? (b.game === "a" ? ["noela", "noelaidx", "noelaevents", "noelastate"] : ["noel", "noelidx", "noelevents", "noelstate"]) : b.cat === "galette" ? ["galette", "galetteidx", "galetteevents"] : ["leads", "leadidx", "scans", "seen", "events"];
     for (const name of names) {
       const s = store(name);
       const { blobs } = await s.list();
@@ -58,7 +58,7 @@ export default async (req) => {
     return json({ ok: true });
   }
   if (typeof b.noelId === "string" && typeof b.t === "string") {
-    const parts = store("noel"), idx = store("noelidx");
+    const parts = store(b.game === "a" ? "noela" : "noel"), idx = store(b.game === "a" ? "noelaidx" : "noelidx");
     const key = keyFor(b.t, b.noelId);
     const rec = await parts.get(key, { type: "json" });
     if (!rec || rec.id !== b.noelId) return json({ error: "Participation introuvable" }, 404);
